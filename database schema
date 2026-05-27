@@ -1,0 +1,56 @@
+-- 1. Tablas Maestras
+CREATE TABLE materiales (
+    material_id SERIAL PRIMARY KEY,
+    codigo_sku VARCHAR(50) UNIQUE NOT NULL,
+    nombre VARCHAR(150) NOT NULL,
+    unidad_medida VARCHAR(20) DEFAULT 'UNID'
+);
+
+CREATE TABLE almacenes (
+    almacen_id SERIAL PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    ubicacion VARCHAR(200)
+);
+
+-- 2. Gestión de Pedidos
+CREATE TABLE pedidos_cabecera (
+    pedido_id SERIAL PRIMARY KEY,
+    numero_pedido VARCHAR(50) UNIQUE NOT NULL,
+    fecha_emision TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    estado VARCHAR(20) DEFAULT 'PENDIENTE' -- PENDIENTE, COMPLETADO, CANCELADO
+);
+
+CREATE TABLE pedidos_detalle (
+    detalle_id SERIAL PRIMARY KEY,
+    pedido_id INTEGER REFERENCES pedidos_cabecera(pedido_id),
+    material_id INTEGER REFERENCES materiales(material_id),
+    cantidad_esperada DECIMAL(10, 2) NOT NULL
+);
+
+-- 3. Entradas de Mercancía (Flujo del Asistente)
+CREATE TABLE entradas_cabecera (
+    entrada_id SERIAL PRIMARY KEY,
+    numero_guia_remision VARCHAR(100) NOT NULL,
+    pedido_id INTEGER REFERENCES pedidos_cabecera(pedido_id),
+    almacen_destino_id INTEGER REFERENCES almacenes(almacen_id),
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    usuario_receptor VARCHAR(100)
+);
+
+CREATE TABLE entradas_detalle (
+    entrada_detalle_id SERIAL PRIMARY KEY,
+    entrada_id INTEGER REFERENCES entradas_cabecera(entrada_id),
+    material_id INTEGER REFERENCES materiales(material_id),
+    cantidad_ingresada DECIMAL(10, 2) NOT NULL
+);
+
+-- 4. Control de Inventarios (Stock)
+-- Usamos un índice único para evitar duplicados por material y almacen
+CREATE TABLE stocks_almacen (
+    stock_id SERIAL PRIMARY KEY,
+    almacen_id INTEGER REFERENCES almacenes(almacen_id),
+    material_id INTEGER REFERENCES materiales(material_id),
+    stock_actual DECIMAL(10, 2) DEFAULT 0,
+    stock_minimo DECIMAL(10, 2) DEFAULT 0,
+    UNIQUE(almacen_id, material_id)
+);

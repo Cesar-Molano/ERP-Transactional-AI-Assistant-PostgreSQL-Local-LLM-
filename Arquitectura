@@ -1,0 +1,29 @@
+NORMAL 
+   │
+   ├─ (User types: "entrada"/"recibir"/"albaran") → ESPERANDO_PEDIDO
+   │      │
+   │      └─ (Selects Order ID) → ESPERANDO_GUIA
+   │             │
+   │             └─ (Enters Guide/Albarán #) → ESPERANDO_DATOS_ENTRADA
+   │                    │
+   │                    ├─ (LLM parses SKU & Qty) → ✅ Match → ESPERANDO_CANTIDAD (if missing) or ESPERANDO_ALMACEN
+   │                    └─ ❌ No Match → ESPERANDO_SELECCION_MATERIAL → (User selects ID) → ESPERANDO_CANTIDAD/ALMACEN
+   │                           │
+   │                           └─ (Enters Qty) → ESPERANDO_ALMACEN
+   │                                  │
+   │                                  └─ (Selects Warehouse) → [DB COMMIT] → NORMAL
+   │
+   └─ (Any other input) → `consultar_stock_llm()` → Returns response → NORMAL
+
+
+📊 Data Flow & Interaction Pattern
+
+User Input → Streamlit captures text via st.chat_input().
+Router Logic → Checks global commands (ayuda, cancelar), then evaluates ESTADO_ACTUAL:
+  If != NORMAL → Routes to procesar_flujo_entrada() (state advances).
+  If NORMAL & contains entry keywords → Queries DB for pending orders → Starts flow.
+  If NORMAL & no keywords → Routes to consultar_stock_llm() (read-only mode).
+LLM Extraction → Ollama receives a structured prompt, outputs strict JSON. The app cleans markdown wrappers and parses material, codigo_sku, or cantidad.
+DB Execution → psycopg2 executes parameterized queries. Transactions use ON CONFLICT ... DO UPDATE to safely increment stock.
+Response Generation → LLM reformats structured DB results into natural Spanish, or the app returns deterministic UI messages.
+History Persistence → Both user and assistant messages are appended to st.session_state.historial for UI rendering.
